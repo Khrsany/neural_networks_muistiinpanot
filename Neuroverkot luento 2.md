@@ -133,7 +133,7 @@ model = Sequential([
 
 ### 3. batch normalization
 
-en tajunnut
+Kerroksen ulostulot (output layers) standardoidaan batchin tilastoilla. Se vakauttaa ja nopeuttaa mallin koulutusta.
 
 ### 4. early stopping
 
