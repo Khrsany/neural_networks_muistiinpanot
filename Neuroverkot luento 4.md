@@ -12,7 +12,7 @@
 ### Bag-of-words ja multi-hot
 
 Multi-hot-vektori kertoo, mitkä sanaston tokenit esiintyvät tekstissä. Jokaisessa kohdassa on `1`, jos kyseinen token esiintyy, ja muuten `0`. Sanajärjestys ja esiintymiskerrat jäävät pois. Esimerkiksi sanastolla `["koira", "kissa", "juoksi"]` teksti `"koira juoksi"` antaa vektorin `[1, 0, 1]`.
-
+Bag-of-words = tapa muuttaa teksti numeroiksi. sanajärjestys katoaa.malli näkee vain mikä sana esiintyy.
 Koodissa `train_ds` sisältää erissä koulutustekstit ja niiden luokat.
 
 ```python
