@@ -30,8 +30,8 @@ Self-attention muodostaa jokaiselle tokenille uuden esityksen huomioimalla saman
 
 Attention laskee kyselyjen ja avainten väliset pistetulot, skaalaa ne avainvektorin pituudella ja muuntaa ne softmaxilla painoiksi. Painotetulla summalla yhdistetään value-vektorien tietoa.
 
-- **Padding mask** estää täytetunnuksia vaikuttamasta tulokseen.
-- **Causal mask** estää decoderia käyttämästä tulevien tokenien tietoa. Näin mallin on ennustettava seuraava token aiemman kontekstin perusteella.
+- **Padding mask** estää täytetunnuksia/paddingit vaikuttamasta tulokseen.
+- **Causal mask** estää decoderia käyttämästä tulevien tokenien tietoa. Näin mallin on ennustettava seuraava token aiemman kontekstin perusteella. EI TIEDÄ TULEVAISUUTTA
 
 Decoderin koulutuksessa syöte ja tavoite muodostetaan siirtämällä tokenijonoa yhden paikan verran:
 
