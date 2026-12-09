@@ -101,3 +101,15 @@ model = Sequential([
     layers.Dense(10, activation='softmax')
 ])
 ```
+
+Koulutettavat kerrokset:
+
+✅ Conv2D → sisältää painot ja biasit
+✅ Dense → sisältää painot ja biasit
+Ei koulutettavia parametreja:
+
+❌ MaxPooling2D → vain pienentää dataa
+❌ Flatten → vain muuttaa datan muotoa
+Muistisääntö:
+
+Conv2D ja Dense oppivat, MaxPooling ja Flatten eivät opi. ✅
