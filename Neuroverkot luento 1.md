@@ -30,11 +30,11 @@ x_test = x_test / 255.0
 
 ### B) ONE HOT koodaus:
 
-kaikki 0 paitsi se numero mitä halutaan on 1. esim halutaa 3.
+kaikki kohdat ovat 0, paitsi oikean luokan kohdalla on 1. MNISTin luokat alkavat nollasta. Numero 3 on siis neljäs kohta.
 
 ```text
-1 2 3 4 5 6 7 8 9 10
-0 0 1 0 0 0 0 0 0 0
+luokka  0 1 2 3 4 5 6 7 8 9
+vektori 0 0 0 1 0 0 0 0 0 0
 ```
 
 ```py
@@ -54,7 +54,7 @@ siellä ei ole koulutettuja painoja tai bisejä. eli paramitri määrä on 0.
 
 **DENSE (fully conected layer)** = jokainen kerroksen neuroni saa kaikki edellisen neuronin syötteet.
 
-painotettu summa: `z = w1x1 + w2x2...+ b`
+Ensin lasketaan painotettu summa `z = w1*x1 + w2*x2 + ... + b`. Sitten aktivaatio antaa neuronin tuloksen `y = f(z)`.
 
 ## Aktivaatiofunktiot:
 
@@ -62,14 +62,18 @@ painotettu summa: `z = w1x1 + w2x2...+ b`
 
 **Sigmoid** = palauttaa arvon 0-1 välillä, sopii Binääriluokitteluun, jossa on 2 luokkaa,
 
-`sigmoid(z)= 1/1+e^-z`
+`sigmoid(z) = 1 / (1 + exp(-z))`
 
 **Softmax** = muuttaa neuroonien ennusteet luokkien todennäköisyyksiksi esim.
 
 kissa 0.80  
 koira 0.20
 
-todennäköiksen summa on aina 1 --> 0.80 + 0.20 = 1.0 sopii moniluokitteluun.
+Todennäköisyyksien summa on aina 1. Softmax sopii moniluokitteluun.
+
+**KAAVA** → `p[i] = exp(z[i]) / sum(exp(z[j]))`
+
+`z[i]` on luokan i luku ennen softmaxia. Nimittäjään lasketaan mukaan kaikki luokat. Esim. jos `exp(z)` antaa `[1, 2, 1]`, jaetaan jokainen luku summalla `4` ja saadaan `[0.25, 0.50, 0.25]`.
 
 ## Koulutetut parametrit
 
@@ -165,7 +169,8 @@ Tuottaa N lukua per havainto.
 ```text
 z = w1*x1 + w2*x2 + ... + b
 ReLU(z) = max(0,z)
-Sigmoid(z) = 1/(1+e^(-z))
+Sigmoid(z) = 1 / (1 + exp(-z))
+Softmax(z)[i] = exp(z[i]) / sum(exp(z[j]))
 ```
 
 ### 6. BATCH JA EPOCH

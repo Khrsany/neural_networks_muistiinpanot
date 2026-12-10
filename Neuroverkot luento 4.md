@@ -79,6 +79,14 @@ model.compile(
 model.fit(train_ds_int, epochs=10)
 ```
 
+### Embeddingin parametrien määrä
+
+**KAAVA** → `sanaston koko × embedding-vektorin pituus`
+
+Tässä on `10 000 × 64 = 640 000` opittavaa lukua. Jokaisella tokenilla on taulukossa oma 64 luvun rivi.
+
+`10 000 × 64` laskee koko embedding-taulukon parametrit. `250 × 64 = 16 000` on yhden tekstin vektorin pituus `Reshape`-kerroksen jälkeen.
+
 ## Kosinisamankaltaisuus
 
 Kosinisamankaltaisuus vertaa kahden nollasta poikkeavan vektorin suuntia.

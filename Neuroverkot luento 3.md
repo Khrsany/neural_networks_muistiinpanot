@@ -6,17 +6,18 @@ neuroverkko joka sopii kuvien tunnistamiseen ja käsittelyyn.
 
 ottaa kuvasta pieniä alueita kuten reunoja, muotoja ja tunnistaa kuvan kun kuvassa on samat piirteet
 
-`Input(shape=(10,32,32,3))` ==> 10 värikuvaa, 32x32 pikseli, 3 kanavien määrä (RGB)
+`Input(shape=(32, 32, 3))` määrittää yhden värikuvan muodon. Kuvassa on 32 × 32 pikseliä ja 3 värikanavaa (RGB). Kymmenen kuvan batchin muoto on `(10, 32, 32, 3)`.
 
 ## RAKENNE:
 
-1. `Input(32,32,3)` – alkuperäinen värikuva
+1. `Input(shape=(32, 32, 3))` – alkuperäinen värikuva
 2. `rescaling` – pikseliarvot välillä 0-1
 3. `Conv2D(32)` – etsii kuvasta piirteitä
 4. `MaxPooling2D` – pienentää kuvaesitystä
-5. `Flatten` – muuttaa tiedot yhdeksi kuvaksi
-6. `Dense(64)` – käsittelee piirteet
-7. `Dense(10, softmax)` – ennustaa todennäköisyys 10:lle luokalle
+5. Toinen `Conv2D` ja `MaxPooling2D` etsivät uusia piirteitä ja pienentävät esitystä vielä kerran
+6. `Flatten` – muuttaa yhden kuvan tiedot yhdeksi vektoriksi
+7. `Dense(64)` – käsittelee piirteet
+8. `Dense(10, softmax)` – antaa todennäköisyyden jokaiselle luokalle
 
 ```py
 model = Sequential([
@@ -54,11 +55,11 @@ Input(shape=(32, 32, 3))
 Conv2D(32, (3, 3))
 ```
 
-**tensorimuodon kaava** --> `uusi koko = vanha koko - suodattimen koko + 1`  
---> `32 - 3 +1`
+**tensorimuodon kaava** → `uusi koko = vanha koko - suodattimen koko + 1`, kun `padding='valid'` ja `stride=1`. Laske korkeus ja leveys erikseen.  
+Esim. `32 - 3 + 1 = 30`.
 
-**parametrien kaava** --> `(koerkeus x leveys x kanavat + 1) x filters`  
---> `(3 x 3 x 3 + 1) x 32`
+**parametrien kaava** → `(suodattimen korkeus × leveys × tulokanavat + 1) × suodattimien määrä`. `+ 1` on yhden suodattimen bias.  
+Esim. `(3 × 3 × 3 + 1) × 32 = 896`.
 
 ## MaxPooling2D:
 
@@ -72,7 +73,7 @@ esim. kääntää, pyörittää kuna jne... tämä auttaa vähentämään overfi
 
 ```py
 data_augmentation = Sequential([
-    layers.RandomFlip("horizontal"),  # Kääntää kuvaa vaakasuunnassa
+    layers.RandomFlip("horizontal"),  # Kääntää kuvan vaakasuunnassa 50 %:n todennäköisyydellä
     layers.RandomRotation(0.1),       # Pyörittää satunnaisesti (enintään 36°)
     layers.RandomZoom(0.2)            # Zoomaa satunnaisesti enintään 20 %
 ])

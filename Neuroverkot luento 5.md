@@ -35,6 +35,10 @@ x_test = keras.utils.pad_sequences(
 
 Tokeni- ja sijaintivektorit ovat samanpituisia. Niiden summa on kunkin tokenipaikan uusi vektori.
 
+**KAAVA** → `uusi vektori = tokenivektori + sijaintivektori`. Laske vastaavat kohdat yhteen. Esim. `[1, 2] + [3, 4] = [4, 6]`.
+
+Parametreja on `(sanaston koko + paikkojen määrä) × vektorin pituus`. Tässä `(10 000 + 250) × 32 = 328 000`.
+
 ```python
 from keras.layers import Layer, Embedding
 
@@ -53,6 +57,8 @@ class TokenAndPositionEmbedding(Layer):
 ### Luokittelumalli ja Functional API
 
 `(batch, 250) → (batch, 250, 32) → (batch, 32) → (batch, 1)`
+
+`GlobalAveragePooling1D` laskee jokaiselle piirteelle `mukana olevien tokenien arvojen summa / mukana olevien tokenien määrä`. Esim. yhdessä piirteessä `[2, 4]` antaa keskiarvon `3`.
 
 ```python
 from keras.layers import Input, Dense, GlobalAveragePooling1D, Dropout
@@ -87,13 +93,18 @@ Self-attention muodostaa jokaiselle tokenille uuden vektorin painottamalla saman
 
 Esimerkiksi lauseessa *Koira juoksi, koska se oli iloinen* sanan *se* kysely voi saada suuren painon sanan *koira* avaimelle. Tällöin sanan *koira* value-vektori vaikuttaa tavallista enemmän sanan *se* uuteen vektoriin.
 
-1. Lasketaan kysely- ja avainvektorien skaalatut pistetulot `QKᵀ / √d_k`, missä `d_k` on yhden pään avainvektorin pituus.
-2. Softmax muuttaa kunkin kyselyn pistetulot painoiksi. Sallituille avaimille annettujen painojen summa on 1.
-3. Lasketaan value-vektorien painotettu summa. Painot määräävät, kuinka paljon kukin token vaikuttaa tulokseen.
+1. Tehdään samasta embedding-taulukosta `X` kolme eri taulukkoa. Kerrotaan `X` aina omalla opittavalla painomatriisilla. Saadaan `Q = X × W_Q`, `K = X × W_K` ja `V = X × W_V`. Keras lisää myös biasit oletuksena.
+2. Verrataan jokaista kyselyä avaimiin. Lasketaan pistetulot `QKᵀ / √d_k`, missä `d_k` on yhden pään avainvektorin alkioiden määrä. Esim. kun `d_k = 16`, jaetaan pistetulot neljällä.
+3. Softmax tekee kunkin kyselyn sallituista pistetuloista painot. Painojen summa on 1.
+4. Kerrotaan jokainen value-vektori omalla painollaan ja summataan. Esim. `0.75 × [2, 0] + 0.25 × [0, 4] = [1.5, 1]`.
+
+**Koko lasku lyhyesti** → `attention = softmax(QKᵀ / √d_k) × V`
 
 ### Multi-head attention
 
-Useat attention-päät tekevät laskun rinnakkain. Tulokset liitetään yhteen ja projisoidaan ulostuloon. Tässä mallissa on 2 päätä ja jokaisen pään Q- ja K-vektorin pituus on `32 // 2 = 16`.
+Useat attention-päät tekevät laskun rinnakkain. Tulokset liitetään yhteen ja projisoidaan ulostuloon. Tässä mallissa on 2 päätä ja jokaisen pään Q- ja K-vektorissa on `32 // 2 = 16` lukua.
+
+Parametrilaskussa päät tuottavat yhteensä `2 × 16 = 32` lukua jokaiselle Q-, K- ja V-projektiolle. Jokaisen projektion parametrimäärä on `(32 + 1) × 32 = 1 056`. Kun mukaan lisätään yhtä suuri ulostuloprojektio, saadaan `4 × 1 056 = 4 224`.
 
 Sekä kysely että value tulevat samasta `x`-tensorista. Keras käyttää toista `x`:ää myös key-syötteenä, kun key jätetään pois. Attention-maskilla ohitetaan täytetyt avainpaikat, ja pooling-maskilla ohitetaan täytetyt kyselypaikat.
 

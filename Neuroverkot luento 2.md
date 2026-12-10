@@ -6,7 +6,9 @@ ennen mallin kouluttamista, arvot muunnetaan yhteiseen mittakaavaan.
 
 **KAAVA** --> `x uusi = (x - keskiarvo)/keskihajonta`
 
-> **Keskiarvo ja keskihajonta lasketaan vain training-datasta.** Samoja arvoja käytetään validation- ja testidatan standardointiin. testidatalla ei lasketa uusi keskiavro.
+> **Keskiarvo ja keskihajonta lasketaan vain training-datasta.** Samoja arvoja käytetään validation- ja testidatan standardointiin.
+
+Asuntoesimerkissä myös hinta skaalataan. Mallin tavoite on `hinta / 100 000`. Saat MAE:n takaisin dollareiksi laskemalla `MAE * 100 000`.
 
 ```py
 model = Sequential([
@@ -40,7 +42,7 @@ esim. training loss pienenee, mutta validation loss kasvaa.
 
 malli ei ole oppinut tarpeeksi hyvin.
 
-esim. training loss ja validation loss momlemmat kasvaa.
+Esim. training loss ja validation loss jäävät molemmat korkeiksi.
 
 ```py
 history = model.fit(
@@ -133,11 +135,15 @@ model = Sequential([
 
 ### 3. batch normalization
 
-Kerroksen ulostulot (output layers) standardoidaan batchin tilastoilla. Se vakauttaa ja nopeuttaa mallin koulutusta.
+Ensin kerroksen ulostulot standardoidaan. Jokaiselle piirteelle lasketaan oma keskiarvo ja varianssi batchista. Sitten tulos kerrotaan opittavalla `gamma`-arvolla ja siihen lisätään opittava `beta`.
+
+`y = gamma * (x - keskiarvo) / sqrt(varianssi + epsilon) + beta`
+
+`epsilon` on pieni luku, joka pitää jakajan nollaa suurempana.
 
 ### 4. early stopping
 
-koulutus lopetetaan heti kuin validation loss ei parane.
+Koulutus lopetetaan, kun validation loss ei ole parantunut `patience`-asetuksen verran. Esim. `patience=10` odottaa 10 epookkia peräkkäin ilman parannusta.
 
 ```py
 from keras.callbacks import EarlyStopping

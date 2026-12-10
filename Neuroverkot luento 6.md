@@ -28,10 +28,26 @@ Self-attention muodostaa jokaiselle tokenille uuden esityksen huomioimalla saman
 | **Key (K)** | Kuvaa, millä perusteella tokenin tietoa voidaan hakea. |
 | **Value (V)** | Sisältää tiedon, jota token välittää eteenpäin. |
 
-Attention laskee kyselyjen ja avainten väliset pistetulot, skaalaa ne avainvektorin pituudella ja muuntaa ne softmaxilla painoiksi. Painotetulla summalla yhdistetään value-vektorien tietoa.
+Attention laskee kyselyjen ja avainten pistetulot ja jakaa ne luvulla `√d_k`. `d_k` on yhden pään avainvektorin alkioiden määrä. Softmax muuttaa tulokset painoiksi. Lopuksi lasketaan value-vektorien painotettu summa.
 
 - **Padding mask** estää täytetunnuksia/paddingit vaikuttamasta tulokseen.
-- **Causal mask** estää decoderia käyttämästä tulevien tokenien tietoa. Näin mallin on ennustettava seuraava token aiemman kontekstin perusteella. EI TIEDÄ TULEVAISUUTTA
+- **Causal mask** estää decoderia näkemästä tulevia tokeneita. Kun kysely on paikassa `i` ja avain paikassa `j`, avain on sallittu, jos `i >= j`. Paikka 2 näkee siis paikat 0, 1 ja 2.
+- Kun molemmat maskit ovat käytössä, attention käyttää paikkaa vain, jos kumpikin maski sallii sen.
+
+## Transformer-encoder tekstin luokittelussa
+
+1. Laske `x = tokenivektori + sijaintivektori` jokaiselle tokenille. Padding-maskissa `token_id != 0` tarkoittaa oikeaa tokenia.
+2. Laske self-attention ja lisää alkuperäinen syöte. Normalisoi summa → `a = LayerNorm(x + attention(x))`.
+3. Aja `a` kahden Dense-kerroksen läpi. Ensimmäinen käyttää ReLUa ja antaa 64 lukua. Toinen palauttaa vektorin 32 luvun mittaan. Lisää vielä `a` ja normalisoi → `tulos = LayerNorm(a + Dense-kerrosten tulos)`.
+4. `GlobalAveragePooling1D` laskee keskiarvon oikeista tokenipaikoista piirre kerrallaan. Sen jälkeen tulevat Dropout ja yksi sigmoid-neuroni, joka antaa positiivisen arvostelun todennäköisyyden.
+
+Esim. yhden tekstin muodot ovat `(250, 32) → encoder (250, 32) → pooling (32,) → sigmoid (1,)`.
+
+**LayerNorm** laskee keskiarvon ja varianssin yhden tokenivektorin luvuista. `gamma` ja `beta` ovat opittavat arvot.
+
+`y = gamma * (x - keskiarvo) / sqrt(varianssi + epsilon) + beta`
+
+## Transformer-decoder tekstin tuottamisessa
 
 Decoderin koulutuksessa syöte ja tavoite muodostetaan siirtämällä tokenijonoa yhden paikan verran:
 
@@ -47,7 +63,11 @@ def prepare_lm_dataset(text_batch):
 lm_dataset = dataset.map(prepare_lm_dataset)
 ```
 
-Esimerkiksi syöte `this movie is` saa tavoitteeksi `movie is amazing`. Malli oppii ennustamaan jokaisesta syötteen kohdasta sitä seuraavan tokenin.
+Esimerkiksi syöte `this movie is` saa tavoitteeksi `movie is amazing`. Malli oppii ennustamaan jokaisesta syötteen kohdasta sitä seuraavan tokenin. Jos alkuperäisessä jonossa on 100 tokenipaikkaa, sekä syöte että tavoite ovat 99 paikkaa pitkiä.
+
+**Ulostulo** → `Dense(sanaston koko, activation="softmax")`. Opettajan mallissa jokainen tokenipaikka saa 5 000 todennäköisyyttä. Jaa jokaisen sanastotunnuksen `exp(z)` kaikkien sanastotunnusten `exp(z)`-arvojen summalla.
+
+**Loss** → `sparse_categorical_crossentropy`, koska oikea token annetaan kokonaislukutunnuksena. Yhden tokenin loss on `-ln(p_oikea)`. Esim. jos oikean tokenin todennäköisyys on `0.8`, loss on noin `0.223`.
 
 ## Transformer-decoder-lohko
 
@@ -64,12 +84,12 @@ class TransformerDecoder(layers.Layer):
 
         if embed_dim <= 0 or latent_dim <= 0:
             raise ValueError("embed_dim- ja latent_dim-arvojen on oltava positiivisia.")
-        if num_heads <= 0 or embed_dim % num_heads != 0:
-            raise ValueError("embed_dim-arvon on oltava jaollinen positiivisella num_heads-arvolla.")
+        if num_heads <= 0:
+            raise ValueError("num_heads-arvon on oltava positiivinen.")
 
         self.attention = layers.MultiHeadAttention(
             num_heads=num_heads,
-            key_dim=embed_dim // num_heads,
+            key_dim=embed_dim,
         )
         self.dense_proj = keras.Sequential([
             layers.Dense(latent_dim, activation="relu"),
@@ -80,10 +100,7 @@ class TransformerDecoder(layers.Layer):
         self.supports_masking = True
 
     def call(self, inputs, mask=None):
-        causal_mask = ops.cast(
-            self.get_causal_attention_mask(inputs),
-            "bool",
-        )
+        causal_mask = self.get_causal_attention_mask(inputs)
 
         if mask is not None:
             padding_mask = ops.expand_dims(ops.cast(mask, "bool"), axis=1)
@@ -100,9 +117,16 @@ class TransformerDecoder(layers.Layer):
         out_1 = self.layernorm_1(inputs + attention_output)
         proj_output = self.dense_proj(out_1)
         return self.layernorm_2(out_1 + proj_output)
+
+    def get_causal_attention_mask(self, inputs):
+        length = ops.shape(inputs)[1]
+        positions = ops.arange(length)
+        query_positions = positions[:, None]
+        key_positions = positions[None, :]
+        return ops.expand_dims(query_positions >= key_positions, axis=0)
 ```
 
-`num_heads` kertoo rinnakkaisten attention-päiden määrän. Tässä `key_dim` on yhden pään avainvektorin koko. Esimerkiksi `embed_dim=32` ja `num_heads=2` tarkoittavat 16 ulottuvuutta päätä kohti.
+`num_heads` kertoo attention-päiden määrän. `key_dim` kertoo, montako lukua on yhden pään Q- ja K-vektorissa. Opettajan luennon 6 decoder käyttää `embed_dim=64`, `num_heads=4` ja `key_dim=64`. Jokaisessa päässä on siis 64 lukua. Luennon 5 mallissa käytettiin asetusta `key_dim=embed_dim // num_heads`.
 
 ## Seuraavan tokenin näytteistäminen
 
@@ -112,7 +136,9 @@ Kielimalli tuottaa kullekin mahdolliselle tokenille todennäköisyyden. **Temper
 - `temperature > 1` tasoittaa jakaumaa ja lisää valintojen vaihtelua.
 - `temperature = 1` säilyttää alkuperäisen jakauman.
 
-Seuraava funktio ottaa syötteeksi yhden tokenijoukon todennäköisyydet, esimerkiksi mallin viimeisen aikapaikan ennusteet.
+**KAAVA** → `p_uusi[i] = p[i]^(1/T) / sum(p[j]^(1/T))`, missä `T` on temperature. Summa lasketaan koko sanaston yli. Esim. `[0.8, 0.2]` ja `T=2` antavat `[2/3, 1/3]`.
+
+Jos jonossa on `n` oikeaa tokenia ja padding on lopussa, ota ennuste indeksistä `n - 1`. Anna sen paikan todennäköisyydet alla olevalle funktiolle. Funktio arpoo seuraavan tokenin uuden jakauman mukaan.
 
 ```python
 import numpy as np
@@ -148,4 +174,4 @@ def sample_next(probabilities, temperature=1.0):
 - Decoder ennustaa seuraavaa tokenia siirrettyjen syöte- ja tavoitejonojen avulla.
 - **Temperature** muuttaa tokenien näytteistämisen satunnaisuutta.
 
-[Keras · MultiHeadAttention](https://keras.io/api/layers/attention_layers/multi_head_attention/) · [Keras · LayerNormalization](https://keras.io/api/layers/normalization_layers/layer_normalization/)
+[Luentomateriaali · Transformer](https://github.com/kopuj/neuralNetworks/blob/master/Transformer.ipynb) · [Keras · MultiHeadAttention](https://keras.io/api/layers/attention_layers/multi_head_attention/) · [Keras · LayerNormalization](https://keras.io/api/layers/normalization_layers/layer_normalization/)
