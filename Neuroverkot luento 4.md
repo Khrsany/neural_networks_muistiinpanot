@@ -9,6 +9,29 @@
 | Vektorointi | Tokenit esitetään kokonaislukutunnuksina tai koko teksti yhtenä vektorina. | `[7, 42]` tai multi-hot-vektori |
 | Embedding | Embedding-kerros hakee jokaiselle tokenitunnukselle opittavan vektorin. | `7 → [0.1, 0.4, 0.7]` |
 
+### Bag-of-Words ja Multi-Hot
+Molemmat muuttavat tekstin numeroiksi.
+
+Multi-Hot kertoo vain, esiintyykö sana tekstissä:
+
+Sanasto: ["koira", "kissa", "juoksi"]
+
+Teksti: "koira juoksi"
+
+Tulos: [1, 0, 1]
+
+Bag-of-Words kertoo lisäksi, kuinka monta kertaa sana esiintyy:
+
+Teksti: "koira koira juoksi"
+
+Tulos: [2, 0, 1]
+
+Ero:
+
+Multi-Hot = sana esiintyy vai ei (0 tai 1)
+Bag-of-Words = montako kertaa sana esiintyy
+Molemmissa sanojen järjestys katoaa.
+
 ### Bag-of-words ja multi-hot
 
 Multi-hot-vektori kertoo, mitkä sanaston tokenit esiintyvät tekstissä. Jokaisessa kohdassa on `1`, jos kyseinen token esiintyy, ja muuten `0`. Sanajärjestys ja esiintymiskerrat jäävät pois. Esimerkiksi sanastolla `["koira", "kissa", "juoksi"]` teksti `"koira juoksi"` antaa vektorin `[1, 0, 1]`.
